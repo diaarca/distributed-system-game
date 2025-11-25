@@ -1,0 +1,698 @@
+\documentclass[12pt, letterpaper]{article}
+\usepackage[top=0.3in, bottom=0.3in, left=0.8in, right=0.8in]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{graphicx}
+\usepackage{multicol}
+\usepackage{listings}
+\usepackage{xcolor}
+
+\setlength{\parindent}{1cm}
+\newcommand{\code}[1]{\textbf{\textit{\texttt{#1}}}}
+
+\definecolor{codegreen}{rgb}{0,0.6,0}
+\definecolor{codegray}{rgb}{0.5,0.5,0.5}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2
+}
+
+\lstset{style=mystyle}
+
+\title{NachOS Report}
+\author{BODART Maxime, CIVADE Thomas,\\ DETROYAT Alexis and GROUSSON Dylan\\M1
+MoSIG}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+\newpage
+\section{Global Description}
+\qquad\, Welcome to NonOS, our custom NachOS build! NonOS is a multithreaded,
+multiprocess operating system that supports files up to 122 KB, based on the
+ext2 file system. It includes virtual memory implemented through simple
+redirection, networking capabilities with a pre-integrated reliable FTP
+protocol and process migration feature. Provided with a memory allocator as well
+as a shell to manipulate the file system and run your scripts, NonOS is the
+perfect operating system to run light applications.
+
+\section{User System Call Specifications}
+\subsection{Proper Stop}
+\begin{itemize}
+    \item \textbf{Halt} - halting the machine:\\
+        Signature: \code{void Halt()}\\
+        Description: Halt and cleanup the whole machine (interrupting all
+        processes and threads).\\
+        Return value: none
+
+    \item \textbf{Exit} - exiting the current thread:\\
+        Signature: \code{void Exit(int exitCode)}\\
+        Description: Exit properly the current thread with the \code{exitCode}
+        value (exiting the whole process if this is the last process’ thread).\\
+        Return value: none
+\end{itemize}
+
+\subsection{Input/Output}
+\begin{itemize}
+    \item \textbf{PutChar} - display a character in the console:\\
+        Signature: \code{void PutChar(char c)}\\
+        Description: Display the \code{c} character in the console.\\
+        Return value: none
+
+    \item \textbf{PutString} - display a string in the console:\\
+        Signature: \code{void PutString(char *c, int size)}\\
+        Description: Display the \code{size} first \code{c} string characters in
+        the console. The displayed string size is capped at our intern limit
+        (see the \code{MAX\textunderscore STRING\textunderscore SIZE} macro),
+        above which the string is truncated.\\
+        Return value: none
+
+    \item \textbf{GetChar} - get a character from the console:\\
+        Signature: \code{int GetChar()}\\
+        Description: Return a character from the console in its proper ASCII
+        format.\\
+        Return value: the obtained character from the console (the ASCII
+        value)
+
+    \item \textbf{GetString} - get a string from the console:\\
+        Signature: \code{void GetString(char *s, int n)}\\
+        Description: According to the \code{fgets()} behavior, \code{GetString}
+        store a maximum \code{n} long character string from the console in
+        \code{s}.\\
+        Return value: none
+
+    \item \textbf{PutInt} - display an int in the console:\\
+        Signature: \code{void PutInt(int n)}\\
+        Description: Display \code{n} in the console.\\
+        Return value: none
+
+    \item \textbf{GetInt} - get an int from the console:\\
+        Signature: \code{void GetInt(int *n)}\\
+        Description: Store an int from the console into \code{n}.\\
+        Return value: none
+\end{itemize}
+
+\subsection{Threads}
+\begin{itemize}
+    \item \textbf{ThreadCreate} - create a new user thread:\\
+        Signature: \code{int ThreadCreate(void f(void *arg), void *arg)}\\
+        Description: Create a new user thread and makes it run the routine
+        \code{f} with the argument \code{arg}.\\
+        Return value: the ID of the new thread (positive integer) or -1 if the
+        creation failed, which can be caused by a lack of memory in the address
+        space
+
+    \item \textbf{ThreadExit} - terminates a user thread:\\
+        Signature: \code{void ThreadExit()}\\
+        Description: Terminate a user thread by clearing its data entries,
+        decrementing the number of threads and ending its execution.\\
+        Return value: none
+
+    \item \textbf{ThreadJoin} - waits for a thread to terminate:\\
+        Signature: \code{void ThreadJoin(tid threadId)}\\
+        Description: Block the calling thread until the thread \code{threadId}
+        terminates.\\
+        Return value: none
+
+    \item \textbf{SemInit} - initialize a semaphoree:\\
+        Signature: \code{void SemInit(sem\textunderscore t *sem, unsigned int
+        v))}\\
+        Description: Allocate a new semaphore with value \code{v}.\\
+        Return value: none, but set a semaphore identifier in the \code{sem}
+        variable
+
+    \item \textbf{SemPost} - increment semaphore value:\\
+        Signature: \code{void SemPost(sem\textunderscore t *sem)}\\
+        Description: Increment the \code{sem} value. Doesn’t do anything if the
+        \code{sem} isn’t initialized.\\
+        Return value: none
+
+    \item \textbf{SemWait} - decrement semaphore value:\\
+        Signature: \code{void SemWait(sem\textunderscore t *sem)}\\
+        Description: Set the calling thread to sleep until the \code{sem} value
+        is superior to 0, then decrement it. Doesn’t do anything if the
+        \code{sem} isn’t initialized.\\
+        Return value: none
+
+    \item \textbf{SemDestroy} - de-allocate a semaphore:\\
+        Signature: \code{void SemDestroy(sem\textunderscore t *sem)}\\
+        Description: De-allocate the given \code{sem} semaphore.\\
+        Return value: none
+\end{itemize}
+
+\subsection{Processes and Virtual Memory}
+\begin{itemize}
+    \item \textbf{ForkExec} - create a new process:\\
+        Signature: \code{pid\textunderscore t ForkExec(char *s)}\\
+        Description: Create a new process running the executable \code{s}.\\
+        Return value: pid of the new process
+
+    \item \textbf{ProcessJoin} - join a process:\\
+        Signature: \code{void ProcessJoin(pid\textunderscore t processId)}\\
+        Description: Block the calling thread until the process
+        \code{processId} terminates.\\
+        Return value: none
+    \item \textbf{Sbrk} - allocate new frames:\\
+        Signature: \code{void *Sbrk(unsigned int n)}\\
+        Description: Allocate \code{n} new frames for the calling process.\\
+        Return value: the starting point of the new allocated space, 0 if the
+        allocation failed
+\end{itemize}
+
+\subsection{File System}
+\begin{itemize}
+    \item \textbf{Create} - create a file in the current directory:\\
+        Signature: \code{int Create(char *name)}\\
+        Description: Create an empty file named \code{name} in the current
+        directory.\\
+        Return value: 1 if the creation succeeded and 0 otherwise
+
+    \item \textbf{Remove} - remove a file in the current directory:\\
+        Signature: \code{int Remove(char *name)}\\
+        Description: Remove the file named \code{name} in the current
+        directory.\\
+        Return value: 1 if the remove operation succeeded and 0 otherwise
+
+    \item \textbf{Open} - open a current directory file in write and read:\\
+        Signature: \code{int Open(char *name)}\\
+        Description: Open the file named \code{name} in the current directory.\\
+        Return value: the file descriptor if the open operation succeeded and -1
+        otherwise
+
+    \item \textbf{Close} - close an opened file:\\
+        Signature: \code{int Close(int fd)}\\
+        Description: Close the open file descriptor \code{fd}.\\
+        Return value: 0 if the close operation succeeded and -1 otherwise
+
+    \item \textbf{Write} - write in an opened file descriptor:\\
+        Signature: \code{int Write(char *buffer, int size, int fd)}\\
+        Description: Write at most \code{size} characters from the \code{buffer}
+        string in the open file descriptor \code{fd}.\\
+        Return value: the written size (in bytes) if the write operation
+        succeeded and -1 otherwise
+
+    \item \textbf{Read} - read in an opened file descriptor:\\
+        Signature: \code{int Read(char *buffer, int size, int fd)}\\
+        Description: Read at most \code{size} characters in the open file
+        descriptor \code{fd} and store it in the \code{buffer} string.\\
+        Return value: the read size (in bytes) if the read operation succeeded
+        and -1 otherwise
+
+    \item \textbf{Seek} - seek in an opened file descriptor:\\
+        Signature: \code{void Seek(int fd, int offset)}\\
+        Description: Seek at the \code{offset} position starting at the current
+        position in the open \code{fd} file descriptor.\\
+        Return value: none
+
+    \item \textbf{Mkdir} - create a directory in the current directory:\\
+        Signature: \code{int Mkdir(char *s)}\\
+        Description: Create an empty directory named \code{s} in the current
+        directory.\\
+        Return value: \code{1} if the creation succeeded and \code{0}
+        otherwise
+
+    \item \textbf{Rmdir} - remove a directory in the current directory:\\
+        Signature: \code{int Rmdir(char *s)}\\
+        Description: Remove the directory named \code{s} in the current
+        directory, if it is empty.\\
+        Return value: \code{1} if the remove operation succeeded and \code{0}
+        otherwise
+
+    \item \textbf{Listfiles} - list all the files in the current directory:\\
+        Signature: \code{void Listfiles()}\\
+        Description: List all the files in the current directory.\\
+        Return value: none
+
+    \item \textbf{Changedir} - change the current directory:\\
+        Signature: \code{int Changedir(char *s)}\\
+        Description: Change the current directory to the directory at the end of
+        the path \code{s}.\\
+        Return value: none
+\end{itemize}
+
+\subsection{Network}
+\begin{itemize}
+    \item \textbf{StartFTPServer} - start an FTP server:\\
+        Signature: \code{void StartFTPServer()}\\
+        Description: Block the current thread as an FTP server until the machine
+        \code{Halt}.\\
+        Return value: none
+
+    \item \textbf{SendFile} - send a file to an FTP server:\\
+        Signature: \code{int SendFile(int farAddr, char *filename)}\\
+        Description: Send the file \code{filename} to the machine
+        \code{farAddr}.\\
+        Return value: \code{0} if the sending operation failed, \code{1}
+        otherwise
+
+    \item \textbf{ReceiveFile} - receive a file from an FTP server:\\
+        Signature: \code{int ReceiveFile(int farAddr, char *filename)}\\
+        Description: Receive the file \code{filename} from the machine
+        \code{farAddr}.\\
+        Return value: \code{0} if the receiving operation failed, \code{1}
+        otherwise
+
+    \item \textbf{SendProcess} - migrate the current process to another
+        machine:\\
+        Signature: \code{int SendProcess(int farAddr, int stopAfter)}\\
+        Description: Duplicate and send the current address space to the machine
+        \code{farAddr}. If \code{stopAfter != 0}: stop the calling thread once
+        the process is sent.\\
+        Return value: \code{-1} if the migration operation failed, \code{0} for
+        the sender (if \code{stopAfter == 0}), \code{1} for the receiver
+
+    \item \textbf{ListenProcess} - set the current thread as a listener of
+        process:\\
+        Signature: \code{tid\textunderscore t ListenProcess()}\\
+        Description: Receive and create a new process.\\
+        Return value: \code{tid} of the new process
+\end{itemize}
+
+\newpage
+\subsection{User-Level Library}
+\begin{itemize}
+    \item \textbf{mem\textunderscore init} - initialize the Heap:\\
+        Signature: \code{void mem\textunderscore init(size\textunderscore t
+        size)}\\
+        Description: Initialize the heap by allocating \code{size} bytes.\\
+        Return value: none
+
+    \item \textbf{mem\textunderscore alloc} - allocate a memory block:\\
+        Signature: \code{void *mem\textunderscore alloc(size\textunderscore t
+        size)}\\
+        Description: Allocate a memory block of \code{size} bytes.\\
+        Return value: A pointer to the allocated block in the heap, \code{NULL}
+        if we cannot allocate a memory block
+
+    \item \textbf{mem\textunderscore free} - free a memory block:\\
+        Signature: \code{void mem\textunderscore free(void *ptr)}\\
+        Description: Free the memory blocks that the pointer \code{ptr} points
+        to.\\
+        Return value: none
+\end{itemize}
+
+\section{User Test Programs}
+\subsection{Proper Stop}
+\qquad\, The following tests are in \code{test/Returns} directory.
+\begin{itemize}
+    \item \code{exit.c} - call the syscall \code{Exit()} with the value 2:\\
+        Description: Check if the syscall \code{Exit()} exits with the right
+        value \code{2}. Should end improperly with an exit code \code{2}.\\
+        Usages: \code{./nachos-final -f -cp Returns/exit exit -x exit}
+
+    \item \code{exitautomatic.c} - exit the function automatically without
+        calling any \code{return} or \code{Exit()}:\\
+        Description: Check if we can return from a function without explicitly
+        invoking its termination. Should end properly.\\
+        Usages: \code{./nachos-final -f -cp Returns/exitautomatic
+        exitautomatic}\\ \code{-x exitautomatic}
+
+    \item \code{return0.c} - exit the function by calling \code{return} with the
+        value 0:\\
+        Description: Check if we can return a value from a function and exit
+        the function. Should end properly.\\
+        Usages: \code{./nachos-final -f -cp Returns/return0 return0 -x return0}
+
+    \item \code{returnn.c} - exit the function by calling \code{return} with the
+        value -1:\\
+        Description: Check if we can return from a function without explicitly
+        invoking its termination. Should end improperly with an exit code -1.\\
+        Usages: \code{./nachos-final -f -cp Returns/returnn returnn -x returnn}
+\end{itemize}
+
+\subsection{Input/Output}
+\qquad\, The following tests are in \code{test/InputOutput} directory.
+\begin{itemize}
+    \item \code{getchar.c} / \code{getint.c} / \code{getstring.c} - get a
+        character / integer / string (infinitely) from the user and print it on
+        the console:\\
+        Description: Check if the syscall \code{GetChar()} / \code{GetInt()} /
+        \code{GetString()} returns the right character / integer / string typed
+        by the user.\\
+        Usages: \code{./nachos-final -f -cp InputOutput/getchar getchar -x
+        getchar} (same for \code{getint} and \code{getstring}).
+
+    \item \code{putchar.c} - displays characters to the console:\\
+        Description: Check if the syscall \code{PutChar(char)} displays the
+        right character, should display \code{abcd}.\\
+        Usages: \code{./nachos-final -f -cp InputOutput/putchar putchar -x
+        putchar}
+
+    \item \code{putint.c} - displays three integers to the console:\\
+        Description: Check if the syscall \code{PutInt(int)} displays the right
+        integer from small to large values.\\
+        Usages: \code{./nachos-final -f -cp InputOutput/putint putint -x putint}
+
+    \item \code{putstring.c} - displays four strings to the console:\\
+        Description: Check if the syscall \code{PutString(str, size)} displays
+        the string according to the specification of the function for a size
+        \code{>}, \code{<}, or \code{==} to \code{len(str)} with a \code{const}
+        char or not.\\
+        Usages: \code{./nachos-final -f -cp InputOutput/putstring putstring -x
+        putstring}
+\end{itemize}
+
+\subsection{Threads}
+\qquad\, The following tests are in \code{test/Threads} directory.
+\begin{itemize}
+    \item \code{threads.c} - create a lot of threads, and threads create
+        subthreads:\\
+        Description: Check if we can create and run properly each thread and if
+        the errors are well handled when we create too many threads.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp Threads/threads threads -x
+        threads}
+
+    \item \code{threadsexit.c} - create a thread and Halt the machine in the
+        thread:\\
+        Description: Check if the syscall \code{Halt()} shutdowns the whole
+        machine even inside threads.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp Threads/threadsexit
+        threadsexit}\\ \code{-x threadsexit}
+
+    \item \code{threadsjoin.c} - Create threads sequentially by waiting for
+        them:\\
+        Description: Check if the syscall \code{ThreadJoin()} waits for the
+        threads, should create 20 threads sequentially, and ensure the previous
+        thread has ended before starting the next one.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp Threads/threadsjoin
+        threadsjoin}\\ \code{-x threadsjoin}
+
+    \item \code{threadsputchar} - create 2 threads that write to the console:\\
+        Description: Check if the syscall \code{PutString()} is exclusive
+        between threads.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp Threads/threadsputchar
+        threadsputchar\\ -x threadsputchar}
+
+    \item \code{incr.c} - create 2 threads that increment an integer:\\
+        Description: Check if the semaphores syscalls respect mutual exclusion,
+        should return \code{10000}.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp Threads/incr incr -x incr}
+
+    \item \code{producerconsumer.c} - implement the concurrent programming
+        producer-consumer\\
+        Description: Check if the semaphores syscalls are well done, should
+        produce and consume in the same order.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp Threads/producerconsumer\\
+        producerconsumer -x producerconsumer}
+\end{itemize}
+
+\newpage
+\subsection{Virtual Memory and Processes}
+\qquad\, The following tests are in \code{test/VM} directory.
+\begin{itemize}
+    \item \code{exec.c} - launch 5 processes that execute several times
+        the test \code{incr.c}\\
+        Description: Check if the syscall \code{ForkExec()} creates and
+        launches the new process well, should print 5 times the result of incr
+        (\code{10000}).\\
+        Usages: \code{./nachos-final -rs 0 -f -cp Threads/incr incr -cp VM/exec
+        exec -x\\ exec}
+
+    \item \code{stress.c} - launch 20 times 20 processes that execute the test
+        \code{incr.c}\\
+        Description: Stress the performance to test if the process structures
+        are well freed.\\
+        Usages: \code{./nachos-final -f -m 0 -rs 0 -cp Threads/incr incr -cp
+        VM/stress stress -x\\ stress}
+
+    \item \code{threadexitprocesses.c} - launch a program and Halt\\
+        Description: Check if the \code{Halt()} in a subprocess shutdowns
+        everything, even the main process. Shouldn’t print
+        “\code{Hello, World!}” at the end.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp Threads/threadsexit
+        Threads/threadsexit -cp VM/threadexitprocesses threadexitprocesses -x
+        threadexitprocesses}
+
+    \item \code{tinyshell.c} - launch a tinyshell that can execute the asked
+        program\\
+        Description: Check if we can infinitely create a process, by waiting for
+        its end with the \code{ProcessJoin()} syscall.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp [program] [name] -cp
+        VM/tinyshell\\ tinyshell -x tinyshell}
+
+    \item \code{alloc.c} - test the memory allocator\\
+        Description: Check if the memory allocation is properly freed and the
+        block is reused. Must display 3 - 3 because the first pointer has been
+        freed.\\
+        Usages: \code{./nachos-final -f -m 0 -rs 0 -cp VM/alloc alloc -x alloc}
+\end{itemize}
+
+\subsection{File System}
+\qquad\, The following tests are in \code{test/FileSys} directory.
+\begin{itemize}
+    \item \code{CreateSim.c / MkdirSim.c / OpenSim.c / WriteSim.c} - create /
+        mkdir / open / write a/in a file simultaneously with several threads\\
+        Description: Check the concurrency issues of the syscalls
+        \code{Create() / Mkdir() / Open() / Write()} to make sure they do their
+        jobs without having an inconsistency in the file system.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp FileSys/CreateSim CreateSim
+        -x CreateSim} (replace \code{CreateSim} by the wanted file
+        (\code{MkdirSim}, \code{OpenSim} or \code{WriteSim}))
+
+    \item \code{test.c} - create and write a message and read the message of the
+        created file\\
+        Description: Check if the syscall \code{Seek()} works by seeking at the
+        start of the message written, and if the content of the file is
+        coherent. Should print “\code{Hello, World!}”.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp FileSys/test test -x test}
+
+    \item \code{WriteCloseSim.c} - open a file and create two threads, one of
+        which closes and the other writes in a file\\
+        Description: Check if the closing thread waits for the writer thread to
+        be done, should not print anything if it works.\\
+        Usages: \code{./nachos-final -rs 0 -f -cp FileSys/WriteCloseSim
+        WriteCloseSim -x\\ WriteCloseSim}
+\end{itemize}
+
+\newpage
+\subsection{Network}
+\qquad\, The following tests are in \code{test/FTP} directory.
+\begin{itemize}
+    \item \code{FTPlisten.c} - Start an FTP server:\\
+        Description: Used to run other FTP tests.
+
+    \item \code{testreceive.c} - Receive a file using FTP:\\
+        Description: Check if an FTP client can receive a file. Should display
+        that the transfer is a success and the content of the directory with
+        file.txt.\\
+        Usages:\\
+        (server) \code{./nachos-final -f -disk SERVER -m 0 -rs 1 -cp
+        FTP/FTPlisten\\ FTPlisten -cp ../network/test/client1/file.txt file.txt
+        -x FTPlisten}\\ \code{[-l 0.8]}\\
+        (client) \code{./nachos-final -f -m 1 -rs 1 -cp FTP/testreceive
+        testreceive -x\\ testreceive [-l 0.8]}
+
+    \item \code{testsend.c} - Send a file using FTP:\\
+        Description: Check if an FTP client can send a file. Should display the
+        content of the server composed of its executable and file.txt.\\
+        Usages:\\
+        (server) \code{./nachos-final -f -disk SERVER -m 0 -rs 1 -cp
+        FTP/FTPlisten}\\ \code{FTPlisten -x FTPlisten [-l 0.8]}\\
+        (client) \code{./nachos-final -f -m 1 -rs 1 -cp
+        ../network/test/client1/file.txt}\\ \code{file.txt -cp FTP/testsend
+        testsend -x testsend [-l 0.8]}
+\end{itemize}
+
+The following tests are in \code{test/Migrate} directory. These are reliable,
+but because of the really high number of messages exchanged, this can take a lot
+of time (\code{l > 0.98}).
+\begin{itemize}
+    \item \code{migratelisten.c} - Start a thread listening for a process
+        migration:\\
+        Description: Used to run other Migrate tests.\\
+        Usages: \code{./nachos-final -f -m 0 -cp Migrate/migratelisten
+        migratelisten -x}\\ \code{migratelisten}
+
+    \item \code{simplemigrate.c} - Send a process twice:\\
+        Description: Test the \code{SendProcess} syscall, and termination or not
+        of the calling thread. Should display 3 strings in the receiver, and
+        only one in the sender.\\
+        Usages: With \code{migratelisten.c} launched: \code{./nachos-final -f -m
+        1 -cp}\\ \code{Migrate/simplemigrate simplemigrate -x simplemigrate}
+
+    \item \code{threadsmigrate.c} - Send a multithreaded process:\\
+        Description: Test the \code{SendProcess} syscall with multithreaded
+        processes and user semaphores. Should produce and consume in the same
+        order. The receiver should start depending on when the process has been
+        sent.\\
+        Usages: With \code{migratelisten.c} launched: \code{./nachos-final -f
+        -m 1 -rs 3 -cp}\\ \code{Migrate/threadsmigrate threadsmigrate -x
+        threadsmigrate}
+\end{itemize}
+
+\newpage
+\subsection{Global}
+\qquad\, The following test is in \code{test} directory.
+\begin{itemize}
+    \item \code{shell.c} - launch a shell\\
+        Description: Launch a shell that allows to test almost every syscall
+        of our system. To know the commands that we can use, you can launch the
+        command “\code{help}”.\\
+        Usages: \code{./nachos-final -m 1 -rs 0 -f [-cp <file>
+        <name\textunderscore file>] -cp shell shell -x shell}\\
+        (for FTP feature) \code{./nachos-final -f -disk SERVER -m 0 -rs 1 -cp
+        FTP/FTPlisten FTPlisten [-cp <file> <name\textunderscore file>] -x
+        FTPlisten}
+\end{itemize}
+
+\section{Implementation Choices}
+\subsection{Threads}
+\qquad\, There are two different thread data structures. On the one hand, the
+\code{thread\textunderscore id} field in\\
+\code{thread\textunderscore info\textunderscore t **threadsInfos} is reusable
+and unique to each process throughout the whole system (declared in
+\code{system.h}). This is used to manage thread data in the system. On the other
+hand, the \code{thread\textunderscore id} field in \code{thread\textunderscore
+info\textunderscore t **localThreadsInfos} is not reusable and local to each
+process (in \code{addrspace.h}). It is used to join threads at user level. We
+leave an empty slot of 2 bytes at the bottom of the stack (high addresses) and
+we allocate a slot of 2 pages for each thread stack in the virtual memory.
+Exiting a main thread only terminates the execution of the current process if no
+other thread is currently running : there is a parent-child relationship between
+the main thread and the other ones. A thread can only be joined by threads of
+the same process, and multiple threads can join a same thread.
+
+\subsection{Processes and Virtual Memory}
+\qquad\, We use reusable process IDs to handle processes. We wrote a memory
+allocation library at user level called \code{mem\textunderscore alloc.c/.h}.
+Its initialization method \code{mem\textunderscore init} calls the \code{sbrk}
+system call to allocate physical pages, then the user can call
+\code{mem\textunderscore alloc} and \code{mem\textunderscore free} to handle
+memory blocks. We use the “first fit” policy in order to allocate memory blocks
+in the heap. We use several synchronization primitives to avoid concurrency
+issues, including the provided \code{Semaphore} class, as well as the
+\code{Lock} and \code{Condition} classes that we implemented ourselves in
+\code{synch.cc}.
+
+\subsection{File System}
+\qquad\, For a way simpler navigation in the directory tree, we extended the
+file header content. In this way, we added a \code{type} field that represents
+which type of file it represents (\code{DATA\textunderscore FILE},
+\code{DIRECTORY}, \code{ROOT}) this is mainly in order to differentiate files
+and directories for the \code{Read / Write} operations.\newline
+
+In order to reach higher file sizes in the file system, it was mandatory to
+implement one level of undirected data block. This architecture partially
+follows the \textbf{ext2} file system with a multi-level (one level of
+indirection) index in an unbalanced tree. Indeed, the file header (corresponding
+to an inode in a classic file system) will give us access to \code{NumDirect -
+1} direct data blocks and \code{1} undirected data block that contains
+references to other data sectors in the disk.
+
+\newpage
+At the moment, a file header corresponds to \code{NumDirect} =
+\[
+    \frac{sectorSize - fileMetadata}{sectorAddressSize} =
+    \frac{128 - 3 * 4}{4} =
+    29
+\]
+data blocks, so with our indirection the file size can go up to
+\[
+    sectorSize * \left(NumDirect - 1 + \frac{NumDirect * sectorSize}
+    {sectorAddressSize}\right) =
+    128 * \left(28 + \frac{29 * 128}{4}\right) =
+    122368
+\]
+bytes.
+
+For the users, open files are maintained in a proper table directly in the
+file system (global for the whole system) in order to limit the maximum amount
+of files that are open at the same time. Also, we protected the I/O operations
+in files by preventing file from being open again. Additionally, we maintain
+locks for each open file in order to protect these operations.
+
+\subsection{Network}
+\qquad\, To assure the reliability of the network system, every received message
+is automatically followed by an acknowledgement (\code{ACK}) notification that
+goes the other way around. After having sent a message, the sender waits on a
+condition variable and it will only be woken up in two cases : either an
+\code{ACK} notification is received, or too much time has passed, and the sender
+has to re-emit a message. This is handled by scheduled timer interruptions. We
+use message identifiers and acknowledgement identifiers, so we know which
+message ID the current machine should be waiting for. If the received ID is
+lower than expected, it means that the sender considered that the message got
+lost and re-emitted it, so we can ignore it. If the received ID is higher than
+expected, it most likely highlights a concurrency issue, because it means that
+several threads sent a message to the same mailbox.\newline
+
+We try to emulate the mechanism of UNIX sockets to establish connections : every
+machine has a default listening mailbox called \code{LISTEN\textunderscore BOX}
+and bound to 0. When another machine tries to connect to this machine through
+this listening box, we allocate a dedicated communication mailbox that will then
+be used for data transmissions. Messages are signed with specific network types
+included in mail headers : \code{CONN} for connection attempts, \code{DATA} for
+data transmissions, or acknowledgments. When trying to disconnect, a machine
+will wait on a condition variable for \code{DISCONNECT\textunderscore TEMPO}
+ticks, in case there are incoming re-emissions because of an \code{ACK} that got
+lost. If it hasn’t received any new message in between, the machine considers it
+can safely close the connection on its end.
+
+\subsection{File Transfer Protocol}
+\qquad\, The file transfer protocol relies on a new layer, called FTPHeader,
+that we included under both the PacketHeader and MailHeader, that is, at the
+beginning of the data payload. This header includes specific types dedicated to
+FTP connections, communications and feedbacks which are specified in
+\code{FTPType}. The file transfer system is linked to the NachOS physical file
+system through a \code{FileHandler} class that contains static wrappers of file
+system methods, in order to handle errors. We designed an FTP client-server
+architecture : a server endlessly loops inside a listening method
+(\code{ServerRoutine}) to accept client connections, then creates a new thread
+for every new client attempting to connect. Client threads are then forked on a
+client handling method (\code{ClientHandler}) that receives their requests and
+treats them.
+
+\newpage
+\subsection{Process Migration}
+\qquad\, Only the main thread can perform a process migration, because of
+limitations due to the virtual memory implementation in NachOS. The sender
+machine copies the entire memory address space, as well as the semaphore table,
+threads info and registers. We can choose whether the calling (main) thread
+should stop running after the transfer or not, thanks to an additional argument
+inside the \code{SendProcess} system call. However, we still cannot stop the
+current thread if there are other threads currently running because of the
+parent-children relationship of our main threads. The thread copy requires
+synchronization mechanisms to make sure that no thread is currently trying to
+execute a system call during the process transfer, which would lead to
+disastrous bugs. Such mechanisms are directly implemented at user level through
+semaphores.
+
+\section{Project Organization}
+\qquad\, We tried to follow the suggested planning as much as we could. We spent
+the first 2 days (Monday 16/12 and Tuesday 17/12) of the project installing and
+getting used to NachOS, as well as implementing the basic I/O system calls (step
+1 and 2). From Wednesday 18/12 and until Friday 20/12 on, we worked on threads
+(step 3). After the holidays, we started implementing the virtual memory (step
+4) until the end of the week (from Monday 06/01 to Friday 10/01). We dedicated
+the last two weeks to both the file system and the network (from Monday 13/01
+to Tuesday 21/01). We prepared the report and the defense from Wednesday 22/01
+to the end of the project.\newline
+
+Every member in the group worked on its own on step 2 in order to get used to
+the NachOS basics, since this step is well guided. Thomas and Maxime started
+thinking about implementing step 3 first, then Alexis and Dylan joined them to
+implement the stack memory allocation for threads. Step 4 was mainly done by
+Thomas and Maxime, while Alexis and Dylan were writing the intermediate report.
+Finally, we worked on the two last steps in parallel : Dylan and Maxime designed
+step 5, while Thomas and Alexis elaborated step 6. We spent the whole working
+time at the IM2AG building, so we could easily communicate and share ideas using
+black boards.
+
+\end{document}

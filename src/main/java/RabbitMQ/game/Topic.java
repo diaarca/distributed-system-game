@@ -1,0 +1,26 @@
+package RabbitMQ.game;
+
+public enum Topic {
+    // Client-server related topics
+    LOGIN, 
+    MOVE, 
+    LOGOUT, 
+    UPDATE_PLAYERS, 
+    LOGIN_SUCCESS, 
+    LOGIN_ERROR,
+    ASK_FOR_PLAYERS, 
+    NOTIFY_LOGOUT, 
+    INVALID_MOVEMENT, 
+    CROSS_SERVER_MOVEMENT,
+    VALID_CROSS_SERVER_MOVEMENT,
+    INVALID_CROSS_SERVER_MOVEMENT,
+    HELLO,
+    CROSS_SERVER_HELLO,
+    SWITCH_SERVER,
+    // Servers related topics
+    START_SERVER,
+    STOP_SERVER, 
+    UPDATE_SERVER_ARCHITECTURE, 
+    ADD_PLAYER, 
+    SWITCH_CHIEF
+}
