@@ -1,5 +1,5 @@
 # Distributed System Game
-This is an university project (in collaboration with [Thomas Civade](https://github.com/Luminosaa)) that aims to implement a simple game using a variable number of server node to handle clients.
+This is an university project (in collaboration with [Thomas Civade](https://github.com/Luminosaa) and [Seçkin Yağmur Ergin](https://github.com/xaelxx14)) that aims to implement a simple game using a variable number of server node to handle clients.
 
 ## Installation
 Requirements:
